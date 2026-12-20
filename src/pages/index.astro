@@ -6,10 +6,10 @@ const controls = [
   { key: "cIm", label: "c (imag)", min: -2, max: 2, step: 0.001, color: "range-primary", group: "Shape" },
   { key: "dRe", label: "d (real) / feedback", min: -2, max: 2, step: 0.001, color: "range-secondary", group: "Shape" },
   { key: "dIm", label: "d (imag)", min: -2, max: 2, step: 0.001, color: "range-secondary", group: "Shape" },
-  { key: "centerX", label: "Center X", min: -2, max: 2, step: 0.005, color: "range-accent", group: "View" },
-  { key: "centerY", label: "Center Y", min: -2, max: 2, step: 0.005, color: "range-accent", group: "View" },
-  { key: "scale", label: "Zoom (scale)", min: 0.05, max: 3, step: 0.01, color: "range-accent", group: "View" },
-  { key: "maxIter", label: "Max iterations", min: 20, max: 1000, step: 10, color: "range-info", group: "Render" },
+  { key: "centerX", label: "Center X", min: -10, max: 10, step: 0.005, color: "range-accent", group: "View" },
+  { key: "centerY", label: "Center Y", min: -10, max: 10, step: 0.005, color: "range-accent", group: "View" },
+  { key: "scale", label: "Zoom (scale)", min: 0.00001, max: 100, step: 0.01, color: "range-accent", group: "View" },
+  { key: "maxIter", label: "Max iterations", min: 20, max: 2000, step: 10, color: "range-info", group: "Render" },
   { key: "tone", label: "Tone", min: 0.05, max: 1.5, step: 0.01, color: "range-warning", group: "Render" },
 ] as const;
 
@@ -88,6 +88,21 @@ const groups = ["Shape", "View", "Render"] as const;
               </>
             ))}
 
+            <div class="divider my-0 text-xs">Color</div>
+            <label class="form-control gap-1">
+              <div class="label py-0">
+                <span class="label-text">Color pattern</span>
+              </div>
+              <select id="palette" class="select select-bordered select-sm w-full">
+                <option value="phoenix">Phoenix Rose</option>
+                <option value="ember">Ember Fire</option>
+                <option value="ocean">Deep Ocean</option>
+                <option value="emerald">Emerald</option>
+                <option value="violet">Violet</option>
+                <option value="gold">Gold</option>
+              </select>
+            </label>
+
             <p class="mt-1 text-xs text-base-content/60">
               Formula: <span class="font-mono">z(n+1) = z(n)² + c + d·z(n−1)</span>
             </p>
@@ -106,12 +121,12 @@ const groups = ["Shape", "View", "Render"] as const;
                 Zoom: <span id="zoom-label" class="font-mono"></span>
               </div>
             </div>
-            <div class="overflow-auto rounded-box bg-[#080002] p-2">
-              <canvas id="c" class="mx-auto block h-auto max-w-full rounded-sm"></canvas>
+            <div class="overflow-hidden rounded-box bg-[#080002] p-2">
+              <canvas id="c" class="mx-auto block h-auto max-w-full rounded-sm cursor-grab active:cursor-grabbing" style="touch-action: none;"></canvas>
             </div>
             <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/60">
               <span>Canvas: <span id="size" class="font-mono"></span></span>
-              <span>Use +/− for fine tuning, sliders for fast changes.</span>
+              <span>Drag image to pan. Use zoom buttons to zoom in/out.</span>
             </div>
           </div>
         </section>
@@ -120,7 +135,7 @@ const groups = ["Shape", "View", "Render"] as const;
 
     <script>
       import { DEFAULT_PARAMS, renderPhoenix } from "../lib/phoenix";
-      import type { PhoenixParams, RenderHandle } from "../lib/phoenix";
+      import type { PhoenixParams, RenderHandle, PaletteName } from "../lib/phoenix";
 
       const paramKeys = [
         "cRe",
@@ -186,11 +201,17 @@ const groups = ["Shape", "View", "Render"] as const;
         if (zoomLabel) zoomLabel.textContent = `${formatValue("scale", state.scale)}x`;
       }
 
+      const paletteEl = document.getElementById("palette");
+      if (!(paletteEl instanceof HTMLSelectElement)) {
+        throw new Error("Missing palette select");
+      }
+
       function syncUI(): void {
         for (const key of paramKeys) {
           getInput(key).value = String(state[key]);
           getValueLabel(key).textContent = formatValue(key, state[key]);
         }
+        paletteEl.value = state.palette;
         updateZoomLabel();
       }
 
@@ -200,6 +221,7 @@ const groups = ["Shape", "View", "Render"] as const;
           state[key] = Number.isFinite(raw) ? raw : defaults[key];
           getValueLabel(key).textContent = formatValue(key, state[key]);
         }
+        state.palette = paletteEl.value as PaletteName;
         updateZoomLabel();
       }
 
@@ -223,6 +245,51 @@ const groups = ["Shape", "View", "Render"] as const;
           scheduleRender();
         });
       }
+
+      paletteEl.addEventListener("change", () => {
+        readUI();
+        scheduleRender(0);
+      });
+
+      // Drag to pan
+      let dragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let dragCenterX = 0;
+      let dragCenterY = 0;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        dragging = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragCenterX = state.centerX;
+        dragCenterY = state.centerY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const rect = canvas.getBoundingClientRect();
+        const aspect = canvas.width / canvas.height;
+        const dx = ((e.clientX - dragStartX) / rect.width) * 2 * state.scale * aspect;
+        const dy = ((e.clientY - dragStartY) / rect.height) * 2 * state.scale;
+        state.centerX = clamp("centerX", Number((dragCenterX - dx).toFixed(6)));
+        state.centerY = clamp("centerY", Number((dragCenterY - dy).toFixed(6)));
+        syncUI();
+        scheduleRender(30);
+      });
+
+      const endDrag = (e: PointerEvent) => {
+        if (!dragging) return;
+        dragging = false;
+        if (canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+      };
+
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
 
       // Fine-tuning +/- buttons
       const buttons = document.querySelectorAll<HTMLButtonElement>("button[data-action][data-key]");

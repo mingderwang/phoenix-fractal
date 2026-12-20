@@ -1,5 +1,19 @@
 ---
 import "../styles/global.css";
+
+const controls = [
+  { key: "cRe", label: "c (real)", min: -2, max: 2, step: 0.001, color: "range-primary", group: "Shape" },
+  { key: "cIm", label: "c (imag)", min: -2, max: 2, step: 0.001, color: "range-primary", group: "Shape" },
+  { key: "dRe", label: "d (real) / feedback", min: -2, max: 2, step: 0.001, color: "range-secondary", group: "Shape" },
+  { key: "dIm", label: "d (imag)", min: -2, max: 2, step: 0.001, color: "range-secondary", group: "Shape" },
+  { key: "centerX", label: "Center X", min: -2, max: 2, step: 0.005, color: "range-accent", group: "View" },
+  { key: "centerY", label: "Center Y", min: -2, max: 2, step: 0.005, color: "range-accent", group: "View" },
+  { key: "scale", label: "Zoom (scale)", min: 0.05, max: 3, step: 0.01, color: "range-accent", group: "View" },
+  { key: "maxIter", label: "Max iterations", min: 20, max: 1000, step: 10, color: "range-info", group: "Render" },
+  { key: "tone", label: "Tone", min: 0.05, max: 1.5, step: 0.01, color: "range-warning", group: "Render" },
+] as const;
+
+const groups = ["Shape", "View", "Render"] as const;
 ---
 
 <!doctype html>
@@ -16,7 +30,7 @@ import "../styles/global.css";
           <p class="text-sm uppercase tracking-[0.2em] text-primary/80">Ushiki Phoenix</p>
           <h1 class="text-3xl font-bold">Phoenix Fractal</h1>
           <p class="mt-1 text-sm text-base-content/70">
-            Adjust parameters to match the reference pattern and color.
+            Fine-tune parameters to match the reference pattern and color.
           </p>
         </div>
         <div class="flex items-center gap-2">
@@ -25,101 +39,69 @@ import "../styles/global.css";
         </div>
       </div>
 
-      <div class="grid gap-4 lg:grid-cols-[360px_1fr]">
+      <div class="grid gap-4 lg:grid-cols-[420px_1fr]">
         <section class="card bg-base-100 shadow-xl">
-          <div class="card-body gap-4">
+          <div class="card-body gap-3">
             <h2 class="card-title text-base">Parameters</h2>
 
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">c (real)</span>
-                <span id="val-cRe" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="cRe" type="range" min="-2" max="2" step="0.001" class="range range-primary range-xs" />
-            </label>
+            {groups.map((group) => (
+              <>
+                <div class="divider my-0 text-xs">{group}</div>
+                {controls.filter((c) => c.group === group).map((control) => (
+                  <div class="form-control gap-1" data-control={control.key}>
+                    <div class="label py-0">
+                      <span class="label-text">{control.label}</span>
+                      <span id={`val-${control.key}`} class="label-text-alt font-mono text-primary"></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline btn-square"
+                        data-action="dec"
+                        data-key={control.key}
+                        data-step={control.step}
+                        data-min={control.min}
+                        data-max={control.max}
+                        aria-label={`Decrease ${control.label}`}
+                      >−</button>
+                      <input
+                        id={control.key}
+                        type="range"
+                        min={control.min}
+                        max={control.max}
+                        step={control.step}
+                        class={`range ${control.color} range-xs`}
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline btn-square"
+                        data-action="inc"
+                        data-key={control.key}
+                        data-step={control.step}
+                        data-min={control.min}
+                        data-max={control.max}
+                        aria-label={`Increase ${control.label}`}
+                      >+</button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            ))}
 
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">c (imag)</span>
-                <span id="val-cIm" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="cIm" type="range" min="-2" max="2" step="0.001" class="range range-primary range-xs" />
-            </label>
-
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">d (real) / feedback</span>
-                <span id="val-dRe" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="dRe" type="range" min="-2" max="2" step="0.001" class="range range-secondary range-xs" />
-            </label>
-
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">d (imag)</span>
-                <span id="val-dIm" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="dIm" type="range" min="-2" max="2" step="0.001" class="range range-secondary range-xs" />
-            </label>
-
-            <div class="divider my-0">View</div>
-
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">Center X</span>
-                <span id="val-centerX" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="centerX" type="range" min="-2" max="2" step="0.001" class="range range-accent range-xs" />
-            </label>
-
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">Center Y</span>
-                <span id="val-centerY" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="centerY" type="range" min="-2" max="2" step="0.001" class="range range-accent range-xs" />
-            </label>
-
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">Zoom (scale)</span>
-                <span id="val-scale" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="scale" type="range" min="0.1" max="3" step="0.001" class="range range-accent range-xs" />
-            </label>
-
-            <div class="divider my-0">Render</div>
-
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">Max iterations</span>
-                <span id="val-maxIter" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="maxIter" type="range" min="20" max="1000" step="1" class="range range-info range-xs" />
-            </label>
-
-            <label class="form-control gap-1">
-              <div class="label py-0">
-                <span class="label-text">Tone</span>
-                <span id="val-tone" class="label-text-alt font-mono"></span>
-              </div>
-              <input id="tone" type="range" min="0.05" max="1.5" step="0.01" class="range range-warning range-xs" />
-            </label>
-
-            <p class="text-xs text-base-content/60">
-              Formula: <span class="font-mono">z(n+1) = z(n)^2 + c + d*z(n-1)</span>
+            <p class="mt-1 text-xs text-base-content/60">
+              Formula: <span class="font-mono">z(n+1) = z(n)² + c + d·z(n−1)</span>
             </p>
           </div>
         </section>
 
         <section class="card bg-base-100 shadow-xl">
           <div class="card-body p-3 md:p-4">
-            <div class="overflow-auto rounded-box bg-[#180000] p-2">
-              <canvas id="c" class="mx-auto block h-auto max-w-full rounded-sm" style="image-rendering: auto;"></canvas>
+            <div class="overflow-auto rounded-box bg-[#080002] p-2">
+              <canvas id="c" class="mx-auto block h-auto max-w-full rounded-sm"></canvas>
             </div>
             <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/60">
               <span>Canvas: <span id="size" class="font-mono"></span></span>
-              <span>Drag sliders for realtime updates.</span>
+              <span>Use +/− for fine tuning, sliders for fast changes.</span>
             </div>
           </div>
         </section>
@@ -152,9 +134,8 @@ import "../styles/global.css";
         throw new Error("Canvas not found");
       }
 
-      // Internal render resolution (kept moderate for realtime slider updates)
-      canvas.width = 900;
-      canvas.height = 675;
+      canvas.width = 960;
+      canvas.height = 720;
       const sizeEl = document.getElementById("size");
       if (sizeEl) sizeEl.textContent = `${canvas.width} x ${canvas.height}`;
 
@@ -165,38 +146,41 @@ import "../styles/global.css";
 
       function getInput(key: ParamKey): HTMLInputElement {
         const el = document.getElementById(key);
-        if (!(el instanceof HTMLInputElement)) {
-          throw new Error(`Missing input: ${key}`);
-        }
+        if (!(el instanceof HTMLInputElement)) throw new Error(`Missing input: ${key}`);
         return el;
       }
 
       function getValueLabel(key: ParamKey): HTMLElement {
         const el = document.getElementById(`val-${key}`);
-        if (!(el instanceof HTMLElement)) {
-          throw new Error(`Missing value label: ${key}`);
-        }
+        if (!(el instanceof HTMLElement)) throw new Error(`Missing value label: ${key}`);
         return el;
       }
 
       function formatValue(key: ParamKey, value: number): string {
         if (key === "maxIter") return String(Math.round(value));
-        return value.toFixed(3);
+        if (key === "scale" || key === "tone" || key === "centerX" || key === "centerY") {
+          return value.toFixed(3);
+        }
+        return value.toFixed(4);
+      }
+
+      function clamp(key: ParamKey, value: number): number {
+        const input = getInput(key);
+        const min = Number(input.min);
+        const max = Number(input.max);
+        return Math.min(max, Math.max(min, value));
       }
 
       function syncUI(): void {
         for (const key of paramKeys) {
-          const input = getInput(key);
-          const label = getValueLabel(key);
-          input.value = String(state[key]);
-          label.textContent = formatValue(key, state[key]);
+          getInput(key).value = String(state[key]);
+          getValueLabel(key).textContent = formatValue(key, state[key]);
         }
       }
 
       function readUI(): void {
         for (const key of paramKeys) {
-          const input = getInput(key);
-          const raw = Number(input.value);
+          const raw = Number(getInput(key).value);
           state[key] = Number.isFinite(raw) ? raw : defaults[key];
           getValueLabel(key).textContent = formatValue(key, state[key]);
         }
@@ -205,24 +189,39 @@ import "../styles/global.css";
       let current: RenderHandle | null = null;
       let timer: number | undefined;
 
-      function scheduleRender(): void {
-        if (timer !== undefined) {
-          window.clearTimeout(timer);
-        }
+      function scheduleRender(delay = 60): void {
+        if (timer !== undefined) window.clearTimeout(timer);
         timer = window.setTimeout(() => {
           current?.cancel();
           setStatus("Rendering...");
           current = renderPhoenix(canvas, { ...state }, () => {
             setStatus("Ready");
           });
-        }, 60);
+        }, delay);
       }
 
       for (const key of paramKeys) {
-        const input = getInput(key);
-        input.addEventListener("input", () => {
+        getInput(key).addEventListener("input", () => {
           readUI();
           scheduleRender();
+        });
+      }
+
+      // Fine-tuning +/- buttons
+      const buttons = document.querySelectorAll<HTMLButtonElement>("button[data-action][data-key]");
+      for (const btn of buttons) {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.key as ParamKey;
+          const step = Number(btn.dataset.step);
+          const action = btn.dataset.action;
+          if (!paramKeys.includes(key) || !Number.isFinite(step)) return;
+          const dir = action === "inc" ? 1 : -1;
+          const next = clamp(key, state[key] + dir * step);
+          // avoid float drift
+          const decimals = key === "maxIter" ? 0 : 4;
+          state[key] = Number(next.toFixed(decimals));
+          syncUI();
+          scheduleRender(30);
         });
       }
 
@@ -231,7 +230,7 @@ import "../styles/global.css";
         reset.addEventListener("click", () => {
           Object.assign(state, defaults);
           syncUI();
-          scheduleRender();
+          scheduleRender(0);
         });
       }
 

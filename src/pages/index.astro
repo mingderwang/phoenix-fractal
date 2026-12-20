@@ -96,6 +96,16 @@ const groups = ["Shape", "View", "Render"] as const;
 
         <section class="card bg-base-100 shadow-xl">
           <div class="card-body p-3 md:p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button id="zoom-out" type="button" class="btn btn-sm btn-outline">Zoom Out</button>
+                <button id="zoom-in" type="button" class="btn btn-sm btn-outline">Zoom In</button>
+                <button id="zoom-reset" type="button" class="btn btn-sm btn-ghost">Reset View</button>
+              </div>
+              <div class="text-xs text-base-content/60">
+                Zoom: <span id="zoom-label" class="font-mono"></span>
+              </div>
+            </div>
             <div class="overflow-auto rounded-box bg-[#080002] p-2">
               <canvas id="c" class="mx-auto block h-auto max-w-full rounded-sm"></canvas>
             </div>
@@ -171,11 +181,17 @@ const groups = ["Shape", "View", "Render"] as const;
         return Math.min(max, Math.max(min, value));
       }
 
+      const zoomLabel = document.getElementById("zoom-label");
+      function updateZoomLabel(): void {
+        if (zoomLabel) zoomLabel.textContent = `${formatValue("scale", state.scale)}x`;
+      }
+
       function syncUI(): void {
         for (const key of paramKeys) {
           getInput(key).value = String(state[key]);
           getValueLabel(key).textContent = formatValue(key, state[key]);
         }
+        updateZoomLabel();
       }
 
       function readUI(): void {
@@ -184,6 +200,7 @@ const groups = ["Shape", "View", "Render"] as const;
           state[key] = Number.isFinite(raw) ? raw : defaults[key];
           getValueLabel(key).textContent = formatValue(key, state[key]);
         }
+        updateZoomLabel();
       }
 
       let current: RenderHandle | null = null;
@@ -229,6 +246,35 @@ const groups = ["Shape", "View", "Render"] as const;
       if (reset instanceof HTMLButtonElement) {
         reset.addEventListener("click", () => {
           Object.assign(state, defaults);
+          syncUI();
+          scheduleRender(0);
+        });
+      }
+
+      const zoomIn = document.getElementById("zoom-in");
+      if (zoomIn instanceof HTMLButtonElement) {
+        zoomIn.addEventListener("click", () => {
+          state.scale = clamp("scale", Number((state.scale * 0.85).toFixed(4)));
+          syncUI();
+          scheduleRender(30);
+        });
+      }
+
+      const zoomOut = document.getElementById("zoom-out");
+      if (zoomOut instanceof HTMLButtonElement) {
+        zoomOut.addEventListener("click", () => {
+          state.scale = clamp("scale", Number((state.scale / 0.85).toFixed(4)));
+          syncUI();
+          scheduleRender(30);
+        });
+      }
+
+      const zoomReset = document.getElementById("zoom-reset");
+      if (zoomReset instanceof HTMLButtonElement) {
+        zoomReset.addEventListener("click", () => {
+          state.centerX = defaults.centerX;
+          state.centerY = defaults.centerY;
+          state.scale = defaults.scale;
           syncUI();
           scheduleRender(0);
         });
